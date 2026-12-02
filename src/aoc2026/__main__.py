@@ -3,14 +3,20 @@ import importlib
 from pathlib import Path
 from time import perf_counter
 
-CURRENT_DAY: int = 1
+CURRENT_DAY: int = 2
+
+TITLE: str = """
+┏┓ ┓         ┏┓┏  ┏┓   ┓    ┏┓┏┓┏┓┏┓
+┣┫┏┫┓┏┏┓┏┓╋  ┃┃╋  ┃ ┏┓┏┫┏┓  ┏┛┃┫┏┛┣┓
+┛┗┗┻┗┛┗ ┛┗┗  ┗┛┛  ┗┛┗┛┗┻┗   ┗━┗┛┗━┗┛
+"""
 
 
 def adventofcode(input_dir_list: Path, current_day: int) -> None:
     """
     Run advent of code up to and including current_day
     """
-    print("Advent Of Code 2026")
+    print(TITLE)
     for day in range(1, current_day + 1):
         module = importlib.import_module(f"aoc2026.days.day{day}")
         run = module.run

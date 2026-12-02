@@ -1,32 +1,13 @@
-import io
+from io import StringIO
 
 from aoc2026.days import day1
 
 
-def test_day1_p1():
-    buffer = io.BytesIO(b"""57
-57
-55
-57
-76
-78
-57
-45
-43
-78
-43
-76
-43
-78
-57
-45
-57
-76
-43
-43
-76""")
-    text_wrapper = io.TextIOWrapper(buffer, encoding="utf-8")
-    result = day1.run(text_wrapper)
+def test_day1():
+    fs = StringIO(
+        "57\n57\n55\n57\n76\n78\n57\n45\n43\n78\n43\n76\n43\n78\n57\n45\n57\n76\n43\n43\n76"
+    )
+    result = day1.run(fs)
 
     # Verify that the function returns a tuple of two strings
     assert isinstance(result, tuple)
