@@ -3,7 +3,7 @@ import importlib
 from pathlib import Path
 from time import perf_counter
 
-CURRENT_DAY: int = 2
+CURRENT_DAY: int = 3
 
 TITLE: str = """
 ┏┓ ┓         ┏┓┏  ┏┓   ┓    ┏┓┏┓┏┓┏┓
