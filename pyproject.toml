@@ -36,8 +36,7 @@ path = "src/aoc2026/__about__.py"
 
 [tool.hatch.envs.default]
 dependencies = [
-  "pytest",
-  "sympy"
+  "pytest"
 ]
 dev-mode = true
 skip-install = false
@@ -52,10 +51,6 @@ extra-dependencies = [
 ]
 [tool.hatch.envs.types.scripts]
 check = "mypy --install-types --non-interactive {args:src/aoc2026 tests}"
-
-[[tool.mypy.overrides]]
-module = ["sympy", "sympy.*"]
-ignore_missing_imports = true
 
 [tool.hatch.envs.lint]
 extra-dependencies = [
