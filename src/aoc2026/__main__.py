@@ -2,8 +2,10 @@ import argparse
 import importlib
 from pathlib import Path
 from time import perf_counter
+from typing import Set
 
-CURRENT_DAY: int = 7
+CURRENT_DAY: int = 8
+SKIPS: Set[int] = {7}
 
 TITLE: str = """
 ┏┓ ┓         ┏┓┏  ┏┓   ┓    ┏┓┏┓┏┓┏┓
@@ -12,15 +14,18 @@ TITLE: str = """
 """
 
 
-def adventofcode(input_dir_list: Path, current_day: int) -> None:
+def adventofcode(input_dir_list: Path, current_day: int, skip: Set[int]) -> None:
     """
     Run advent of code up to and including current_day
     """
-    # print(TITLE)
+    print(TITLE)
     for day in range(1, current_day + 1):
         module = importlib.import_module(f"aoc2026.days.day{day}")
         run = module.run
         print(f"\n{'#' * 32}\nDay {day}")
+        if day in skip:
+            print("SKIP")
+            continue
         start = perf_counter()
         res = run(open(input_dir_list / Path(f"day{day}.txt")))
         end = perf_counter()
@@ -36,8 +41,8 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("input_dir", type=Path, help="Input directory path")
     args = parser.parse_args()
-    adventofcode(Path(args.input_dir), CURRENT_DAY)
+    adventofcode(Path(args.input_dir), CURRENT_DAY, SKIPS)
 
 
 if __name__ == "__main__":
-    adventofcode(Path("input"), CURRENT_DAY)
+    adventofcode(Path("input"), CURRENT_DAY, SKIPS)
