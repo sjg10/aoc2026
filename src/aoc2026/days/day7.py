@@ -1,15 +1,21 @@
+from __future__ import annotations
+
 import io
-from typing import Dict, List, Set, Tuple
 
 
 class Eqn:
-    def __init__(self, lhs: Dict[str, float], rhs: Tuple[float, float]) -> None:
+    def __init__(self, lhs: dict[str, float], rhs: tuple[float, float]) -> None:
         self.lhs = lhs
         self.rhs = rhs
-        self.symbols: List[str] = []
+        self.symbols: list[str] = []
+        self.rev_symbols: dict[str, int] = {}
 
-    def set_symbol_map(self, symbols: List[str]) -> None:
-        self.symbols = symbols
+    @staticmethod
+    def set_symbol_maps(eqns: list[Eqn], symbols: list[str]):
+        rev_symbols = {x: i for i, x in enumerate(symbols)}
+        for e in eqns:
+            e.symbols = symbols
+            e.rev_symbols = rev_symbols
 
     def get_coeff(self, sym: str) -> float:
         return self.lhs.get(sym, 0)
@@ -37,42 +43,69 @@ class Eqn:
         else:
             raise KeyError
 
+    def subtract(self, a: Eqn, k: int) -> None:
+        """
+        Subtract enough copies of a from self so that k'th col goes to 0
+        """
+        if self.symbols[k] in self.lhs:
+            f = self[k] / a[k]
+            self[k] = 0
+            for sym in set(self.lhs).union(a.lhs):
+                if self.rev_symbols[sym] > k:
+                    new = self.lhs.get(sym, 0) - a.lhs.get(sym, 0) * f
+                    if new == 0:
+                        self.lhs.pop(sym, None)
+                    else:
+                        self.lhs[sym] = new
+            self.rhs = (self.rhs[0] - a.rhs[0] * f, self.rhs[1] - a.rhs[1] * f)
 
-def gaussian_elimination(symbols: List[str], a: List[Eqn]):
-    for e in a:
-        e.set_symbol_map(symbols)
-    h = 0  # /* Initialization of the pivot row */
-    k = 0  # /* Initialization of the pivot column */
-    m = len(a)
-    n = len(symbols) + 2
-
-    def swap_rows(i: int, j: int):
-        a[j], a[i] = a[i], a[j]
-
-    while h < m and k < n - 2:
-        # /* Find the k-th pivot: */
-        i_max = max(range(h, m), key=lambda i: abs(a[i][k]))
-        if a[i_max][k] == 0:
-            # /* No pivot in this column, pass to next column */
-            k += 1
+    def back_sub(self, knowns: dict[str, tuple[float, float]]) -> tuple[str, float, float] | None:
+        x_res = self.rhs[0]
+        y_res = self.rhs[1]
+        solsym = None
+        solmul = None
+        for sym in self.lhs:
+            if sym in knowns:
+                x_res -= knowns[sym][0] * self.lhs.get(sym, 0)
+                y_res -= knowns[sym][1] * self.lhs.get(sym, 0)
+            elif solsym is None:
+                solsym = sym
+                solmul = self.lhs.get(sym, 0)
+            else:
+                # Multiple elements in row left, unsolved: row
+                return None
+        if solsym is not None and solmul is not None:
+            return solsym, x_res / solmul, y_res / solmul
         else:
-            swap_rows(h, i_max)
-            # /* Do for all rows below pivot: */
-            for i in range(h + 1, m):
-                f = a[i][k] / a[h][k]
-                # /* Fill with zeros the lower part of pivot column: */
-                a[i][k] = 0
-                # /* Do for all remaining elements in current row: */
-                for j in range(k + 1, n):
-                    a[i][j] = a[i][j] - a[h][j] * f
-            # /* Increase pivot row and column */
-            h += 1
-            k += 1
+            return None
 
 
-def volcano_solve(fs: io.TextIOWrapper, target_symbols: List[str]) -> List[Tuple[int, int]]:
-    eqns: List[Eqn] = []
-    symbols: Set[str] = set()
+def gaussian_elimination(rows: list[Eqn], symbols: list[str]):
+    Eqn.set_symbol_maps(rows, symbols)
+    pivot_row = 0  # /* Initialization of the pivot row */
+    pivot_column = 0  # /* Initialization of the pivot column */
+    row_cnt = len(rows)
+    augmented_col_cnt = 2
+    col_cnt = len(symbols) + augmented_col_cnt
+
+    while pivot_row < row_cnt and pivot_column < col_cnt - augmented_col_cnt:
+        # Find the next pivot row:
+        i_max = max(range(pivot_row, row_cnt), key=lambda i: abs(rows[i][pivot_column]))
+        if rows[i_max][pivot_column] == 0:
+            # No pivot in this column, pass to next column:
+            pivot_column += 1
+        else:
+            rows[pivot_row], rows[i_max] = rows[i_max], rows[pivot_row]  # swap rows
+            # Remove pivot_row from all rows below to force pivot_column to zero in them:
+            for i in range(pivot_row + 1, row_cnt):
+                rows[i].subtract(rows[pivot_row], pivot_column)
+            pivot_row += 1
+            pivot_column += 1
+
+
+def parse_input(fs: io.TextIOWrapper) -> tuple[list[Eqn], set[str]]:
+    eqns: list[Eqn] = []
+    symbols: set[str] = set()
     for line in fs:
         linesplit = line.strip().split()
         name = linesplit[0]
@@ -91,25 +124,18 @@ def volcano_solve(fs: io.TextIOWrapper, target_symbols: List[str]) -> List[Tuple
             x = linesplit[4]
             symbols.add(x)
             eqns.append(Eqn({x: -1.0, name: 1.0}, (float(locsplit[0]), float(locsplit[1]))))
-    gaussian_elimination(list(symbols), eqns)
-    sols: Dict[str, Tuple[float, float]] = {}
-    for r in reversed(eqns):
-        x_res = r.rhs[0]
-        y_res = r.rhs[1]
-        solsym = None
-        solmul = None
-        for sym in r.lhs:
-            if sym in sols:
-                x_res -= sols[sym][0] * r.get_coeff(sym)
-                y_res -= sols[sym][1] * r.get_coeff(sym)
-            elif solsym is None:
-                solsym = sym
-                solmul = r.get_coeff(sym)
-            else:
-                # Multiple elements in row left, unsolved: row
-                continue
-        if solsym is not None and solmul is not None:
-            sols[solsym] = (x_res / solmul, y_res / solmul)
+    return eqns, symbols
+
+
+def volcano_solve(fs: io.TextIOWrapper, target_symbols: list[str]) -> list[tuple[int, int]]:
+    eqns, symbols = parse_input(fs)
+    symbol_list = sorted(symbols)
+    gaussian_elimination(eqns, symbol_list)
+    sols: dict[str, tuple[float, float]] = {}
+    for e in reversed(eqns):
+        res = e.back_sub(sols)
+        if res is not None:
+            sols[res[0]] = (res[1], res[2])
             if set(target_symbols).issubset(sols.keys()):
                 break
     return [(int(sols[x][0]), int(sols[x][1])) for x in target_symbols]
