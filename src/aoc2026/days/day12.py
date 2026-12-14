@@ -172,4 +172,4 @@ class Workshop:
 
 def run(fs: io.TextIOWrapper) -> tuple[str, str]:
     w = Workshop(fs, 8)
-    return str(w.p1()), ""
+    return str(w.p1()), "Merry Christmas"

@@ -5,7 +5,7 @@ from time import perf_counter
 from typing import Set
 
 CURRENT_DAY: int = 12
-SKIPS: Set[int] = {8, 9, 10, 11}
+SKIPS: Set[int] = {8, 9, 10}
 
 TITLE: str = """
 ┏┓ ┓         ┏┓┏  ┏┓   ┓    ┏┓┏┓┏┓┏┓
