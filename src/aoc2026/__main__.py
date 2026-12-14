@@ -4,8 +4,8 @@ from pathlib import Path
 from time import perf_counter
 from typing import Set
 
-CURRENT_DAY: int = 10
-SKIPS: Set[int] = {8, 9, 10}
+CURRENT_DAY: int = 12
+SKIPS: Set[int] = {8, 9, 10, 11}
 
 TITLE: str = """
 ┏┓ ┓         ┏┓┏  ┏┓   ┓    ┏┓┏┓┏┓┏┓
