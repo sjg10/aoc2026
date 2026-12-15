@@ -1,42 +1,37 @@
 import io
+from math import floor, sqrt
 from typing import List, Tuple
 
-
-def get_copy_idx(max: int, start_str_len: int) -> List[Tuple[int, int, int]]:
-    """
-    Find regions: (lowerbound, upperbound, originstartpos) where a region comes from
-    """
-    regions = []
-    j = 0
-    x = start_str_len
-    while x <= max:
-        regions.append((x, x + j, j * 2))
-        j += 1
-        x += j
-    return regions
+P2_OFFSET: int = 100000000000000
 
 
-def get_ch(idxs: List[int], regions: List[Tuple[int, int, int]]) -> List[int]:
+def triangle(n: int, start_str_len: int) -> int:
+    return start_str_len + (n * (n + 1)) // 2
+
+
+def triangle_inv(x: int, start_str_len: int) -> float:
+    return -0.5 + sqrt(0.25 - 2 * (start_str_len - x))
+
+
+def get_ch(idxs: List[int], start_str_len: int) -> List[int]:
     """
     Using regions, map idxs back down to the starting region
     """
-    max_idx = max(idxs)  # check max to quickly skip through ignorable regions
-    for r in reversed(regions):
-        if r[0] > max_idx:
-            continue
-        for i, idx in enumerate(idxs):
-            if r[0] <= idx <= r[1]:
-                idxs[i] = r[2] - (idx - r[0])
-        max_idx = max(idxs)
+    for i in range(len(idxs)):
+        while idxs[i] >= start_str_len:
+            n = triangle_inv(idxs[i], start_str_len)
+            floorn = floor(n)
+            region_floor = triangle(floorn, start_str_len)
+            mapped_from = floorn * 2
+            idxs[i] = mapped_from - (idxs[i] - region_floor)
     return idxs
 
 
 def find(text: str, start: int, length: int) -> Tuple[str, str]:
-    regions = get_copy_idx(start + length + 100000000000000, len(text))
     idxs = list(range(start - 1, start + length - 1)) + list(
-        range(start + 100000000000000 - 1, start + 100000000000000 + length - 1)
+        range(start + P2_OFFSET - 1, start + P2_OFFSET + length - 1)
     )
-    newidxs = get_ch(idxs, regions)
+    newidxs = get_ch(idxs, len(text))
     p1 = "".join(text[i] for i in newidxs[:length])
     p2 = "".join(text[i] for i in newidxs[length:])
     return p1, p2
