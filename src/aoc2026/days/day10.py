@@ -5,61 +5,93 @@ from collections import defaultdict
 from heapq import heappop, heappush
 from itertools import groupby
 from math import prod
-from operator import itemgetter
 from typing import Iterator
+
+# Encode coordinates as x * BASE_INT + y for speed
+BASE_INT = 1024
 
 
 class CrystalMaze:
     def __init__(self, lines: list[str]):
-        self.grid: set[tuple[int, int]] = set()
-        robots_l: list[tuple[int, int]] = []
-        targets_l: list[tuple[int, int]] = []
-        for x, line in enumerate(lines):
+        self.grid: list[int] = []  # Encode coords as single int: x * width + y for speed
+        robots_l: list[int] = []
+        targets_l: list[int] = []
+        i = 0
+        for line in lines:
             if len(line) == 0:
                 break
-            for y, c in enumerate(line):
-                loc = (x, y)
+            line = line.strip()
+            self.width = len(line)
+            for c in line:
                 if c == ".":
-                    self.grid.add(loc)
+                    self.grid.append(True)
                 elif c == "@":
-                    self.grid.add(loc)
-                    robots_l.append(loc)
+                    self.grid.append(True)
+                    robots_l.append(i)
                 elif c == "S":
-                    self.grid.add(loc)
-                    targets_l.append(loc)
-        self.robots: tuple[tuple[int, int], ...] = tuple(sorted(robots_l, key=itemgetter(1)))
-        self.targets: tuple[tuple[int, int], ...] = tuple(sorted(targets_l, key=itemgetter(1)))
+                    self.grid.append(True)
+                    targets_l.append(i)
+                else:
+                    assert c == "#"
+                    self.grid.append(False)
+                i += 1
 
-    def get_nbors(
-        self, all_locs: tuple[tuple[int, int], ...]
-    ) -> Iterator[tuple[tuple[int, int], ...]]:
-        for x in ((1, 0), (0, 1), (-1, 0), (0, -1)):
-            yield tuple(
-                (loc[0] + x[0], loc[1] + x[1])
-                if (loc[0] + x[0], loc[1] + x[1]) in self.grid
-                else loc
-                for loc in all_locs
-            )
+        self.robots: tuple[int, ...] = tuple(sorted(robots_l, key=lambda loc: loc % self.width))
+        self.targets: tuple[int, ...] = tuple(sorted(targets_l, key=lambda loc: loc % self.width))
+        self.shortest_single_path = self._precompute_heuristic()
+
+    def get_nbors(self, all_locs: tuple[int, ...]) -> Iterator[tuple[int, ...]]:
+        yield tuple(loc + self.width if self.grid[loc + self.width] else loc for loc in all_locs)
+        yield tuple(loc - self.width if self.grid[loc - self.width] else loc for loc in all_locs)
+        yield tuple(loc + 1 if self.grid[loc + 1] else loc for loc in all_locs)
+        yield tuple(loc - 1 if self.grid[loc - 1] else loc for loc in all_locs)
 
     def p1(self) -> int:
-        return sum(self.Astar((r[0],), (r[1],)) for r in zip(self.robots, self.targets))
+        return sum(self.shortest_single_path[r] for r in self.robots)
 
-    def p2(self):  # using A*
+    def p2(self):
         return self.Astar(self.robots, self.targets)
 
-    @staticmethod
-    def h(sources: tuple[tuple[int, int], ...], targets: tuple[tuple[int, int], ...]) -> int:
-        return max(
-            abs(loc[0] - targets[i][0]) + abs(loc[1] - targets[i][1])
-            for i, loc in enumerate(sources)
-        )
+    def h(self, sources: tuple[int, ...]) -> int:
+        return max(self.shortest_single_path[loc] for loc in sources)
 
-    def Astar(
-        self, source: tuple[tuple[int, int], ...], target: tuple[tuple[int, int], ...]
-    ) -> int:
+    def _precompute_heuristic(self) -> dict[int, int]:
+        heuristic: dict[int, int] = {}
+        for target in self.targets:
+            heuristic.update(self._dijkstra(target))
+        return heuristic
+
+    def _dijkstra(self, target: int) -> defaultdict[int, int]:
+        """
+        Dijkstra to find shortest paths to target from every reachable point
+        """
+        distances: defaultdict[int, int] = defaultdict(lambda: 100000000)
+        distances[target] = 0
+
+        pq: list[tuple[int, int]] = []
+        heappush(pq, (0, target))
+
+        visited = set()
+
+        while pq:
+            current_distance, current_node = heappop(pq)
+
+            if current_node in visited:
+                continue
+            visited.add(current_node)
+
+            for neighbor_1ple in self.get_nbors((current_node,)):
+                neighbor = neighbor_1ple[0]  # extract from 1-ple
+                tentative_distance = current_distance + 1
+                if tentative_distance < distances[neighbor]:
+                    distances[neighbor] = tentative_distance
+                    heappush(pq, (tentative_distance, neighbor))
+        return distances
+
+    def Astar(self, source: tuple[int, ...], target: tuple[int, ...]) -> int:
         # The set of discovered nodes that may need to be (re-)expanded along with their f_score (i.e.estimated distance = g_score + h)
-        open_set: list[tuple[int, tuple[tuple[int, int], ...]]] = []
-        heappush(open_set, (CrystalMaze.h(source, target), source))
+        open_set: list[tuple[int, tuple[int, ...]]] = []
+        heappush(open_set, (self.h(source), source))
 
         # g_score[n] is the currently known cost of the cheapest path from start to n.
         g_score = defaultdict(lambda: 100000000)
@@ -73,9 +105,7 @@ class CrystalMaze:
                 tentative_g_score = g_score[current] + 1
                 if tentative_g_score < g_score[neighbor]:
                     g_score[neighbor] = tentative_g_score
-                    heappush(
-                        open_set, (tentative_g_score + CrystalMaze.h(neighbor, target), neighbor)
-                    )
+                    heappush(open_set, (tentative_g_score + self.h(neighbor), neighbor))
         raise RuntimeError
 
 
